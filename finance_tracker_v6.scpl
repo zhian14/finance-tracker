@@ -1,0 +1,86 @@
+ChooseFromMenu prompt="Finance Tracker" items=["Add Expense", "Add Income", "View Balance", "Monthly Summary"]
+
+Case "Add Expense"
+  AskForInput question="Amount?" inputtype="Number" -> mv:Amount
+  AskForInput question="Category? (food/transport/bills/other)" inputtype="Text" -> mv:Category
+  Date -> mv:Now
+  FormatDate dateformat="Custom" formatstring="yyyy-MM-dd HH:mm" -> mv:DateStr
+  Text "EXPENSE|\(mv:Amount)|\(mv:Category)|\(mv:DateStr)"
+  AppendToFile service="iCloud Drive" filepath="Shortcuts/finance_log.txt" makenewline=true
+  ShowAlert title="Logged" message="Expense of \(mv:Amount) in \(mv:Category)"
+
+Case "Add Income"
+  AskForInput question="Income amount?" inputtype="Number" -> mv:IncAmount
+  AskForInput question="Source?" inputtype="Text" -> mv:Source
+  Date -> mv:IncNow
+  FormatDate dateformat="Custom" formatstring="yyyy-MM-dd HH:mm" -> mv:IncDateStr
+  Text "INCOME|\(mv:IncAmount)|\(mv:Source)|\(mv:IncDateStr)"
+  AppendToFile service="iCloud Drive" filepath="Shortcuts/finance_log.txt" makenewline=true
+  ShowAlert title="Logged" message="Income of \(mv:IncAmount) from \(mv:Source)"
+
+Case "View Balance"
+  GetFile service="iCloud Drive" filepath="Shortcuts/finance_log.txt" errorifnotfound=false
+  SplitText separator="New Lines"
+  SetVariable v:Lines
+  Number 0
+  SetVariable v:Balance
+  GetVariable v:Lines
+  RepeatWithEach
+    SplitText separator="Custom" custom="|"
+    SetVariable v:Parts
+    GetItemfromList get="First Item"
+    SetVariable v:Type
+    GetVariable v:Parts
+    GetItemfromList get="Item at Index" index=2 -> mv:LineAmt
+    GetVariable v:Type
+    If "Equals" "INCOME"
+      GetVariable v:Balance
+      Calculate "+" mv:LineAmt
+      SetVariable v:Balance
+    Otherwise
+      GetVariable v:Balance
+      Calculate "-" mv:LineAmt
+      SetVariable v:Balance
+    End If
+  End Repeat
+  ShowResult "Your balance: \(v:Balance)"
+
+Case "Monthly Summary"
+  Date -> mv:SumNow
+  FormatDate dateformat="Custom" formatstring="yyyy-MM" -> mv:CurrentMonth
+  GetFile service="iCloud Drive" filepath="Shortcuts/finance_log.txt" errorifnotfound=false
+  SplitText separator="New Lines"
+  SetVariable v:SumLines
+  Number 0
+  SetVariable v:MonthIncome
+  Number 0
+  SetVariable v:MonthExpense
+  GetVariable v:SumLines
+  RepeatWithEach
+    SplitText separator="Custom" custom="|"
+    SetVariable v:SumParts
+    GetItemfromList get="Item at Index" index=4 -> mv:EntryDate
+    Text "\(mv:EntryDate)"
+    If "Contains" "\(mv:CurrentMonth)"
+      GetVariable v:SumParts
+      GetItemfromList get="First Item"
+      SetVariable v:SumType
+      GetVariable v:SumParts
+      GetItemfromList get="Item at Index" index=2 -> mv:SumAmt
+      GetVariable v:SumType
+      If "Equals" "INCOME"
+        GetVariable v:MonthIncome
+        Calculate "+" mv:SumAmt
+        SetVariable v:MonthIncome
+      Otherwise
+        GetVariable v:MonthExpense
+        Calculate "+" mv:SumAmt
+        SetVariable v:MonthExpense
+      End If
+    End If
+  End Repeat
+  GetVariable v:MonthIncome
+  Calculate "-" v:MonthExpense -> mv:Net
+  ShowResult "Month: \(mv:CurrentMonth)\nIncome: \(v:MonthIncome)\nExpenses: \(v:MonthExpense)\nNet: \(mv:Net)"
+
+End Menu

@@ -1,0 +1,135 @@
+ChooseFromMenu prompt="Finance Tracker" items=["Add Expense", "Add Income", "Add to Savings", "Dashboard", "Savings Goals"]
+
+Case "Add Expense"
+  AskForInput question="Amount?" inputtype="Number" -> mv:Amt
+  List items=["Food", "Transport", "Bills", "Entertainment", "Shopping", "Health", "Other"]
+  ChooseFromList prompt="Category?" -> mv:Cat
+  AskForInput question="Note (optional)" inputtype="Text" defaultanswer="-" -> mv:Note
+  Date -> mv:Now
+  FormatDate dateformat="Custom" formatstring="yyyy-MM-dd HH:mm" -> mv:Dt
+  Text "EXPENSE|\(mv:Amt)|\(mv:Cat)|\(mv:Note)|\(mv:Dt)"
+  AppendToFile service="iCloud Drive" filepath="Shortcuts/finance_log.txt" makenewline=true
+  ShowAlert title="Expense Logged" message="\(mv:Cat): \(mv:Amt)"
+
+Case "Add Income"
+  AskForInput question="Amount?" inputtype="Number" -> mv:IncAmt
+  AskForInput question="Source?" inputtype="Text" -> mv:Src
+  AskForInput question="Note (optional)" inputtype="Text" defaultanswer="-" -> mv:IncNote
+  Date -> mv:IncNow
+  FormatDate dateformat="Custom" formatstring="yyyy-MM-dd HH:mm" -> mv:IncDt
+  Text "INCOME|\(mv:IncAmt)|\(mv:Src)|\(mv:IncNote)|\(mv:IncDt)"
+  AppendToFile service="iCloud Drive" filepath="Shortcuts/finance_log.txt" makenewline=true
+  ShowAlert title="Income Logged" message="\(mv:Src): \(mv:IncAmt)"
+
+Case "Add to Savings"
+  AskForInput question="Amount?" inputtype="Number" -> mv:SavAmt
+  AskForInput question="Goal name?" inputtype="Text" -> mv:Goal
+  Date -> mv:SavNow
+  FormatDate dateformat="Custom" formatstring="yyyy-MM-dd HH:mm" -> mv:SavDt
+  Text "SAVING|\(mv:SavAmt)|\(mv:Goal)|-|\(mv:SavDt)"
+  AppendToFile service="iCloud Drive" filepath="Shortcuts/finance_log.txt" makenewline=true
+  ShowAlert title="Savings Logged" message="\(mv:Goal): \(mv:SavAmt)"
+
+Case "Dashboard"
+  GetFile service="iCloud Drive" showdocumentpicker=false filepath="Shortcuts/finance_log.txt" errorifnotfound=false
+  SplitText separator="New Lines"
+  SetVariable v:AllLines
+  Number 0
+  SetVariable v:TotalIncome
+  Number 0
+  SetVariable v:TotalExpense
+  Number 0
+  SetVariable v:TotalSaving
+  Number 0
+  SetVariable v:MonthIncome
+  Number 0
+  SetVariable v:MonthExpense
+  Number 0
+  SetVariable v:MonthSaving
+  Date -> mv:DashNow
+  FormatDate dateformat="Custom" formatstring="yyyy-MM" -> mv:CurMonth
+  GetVariable v:AllLines
+  RepeatWithEach
+    SplitText separator="Custom" custom="|"
+    SetVariable v:P
+    GetItemfromList get="First Item"
+    SetVariable v:Typ
+    GetVariable v:P
+    GetItemfromList get="Item at Index" index=2 -> mv:LAmt
+    GetVariable v:P
+    GetItemfromList get="Item at Index" index=5 -> mv:LDate
+    GetVariable v:Typ
+    If "Equals" "INCOME"
+      GetVariable v:TotalIncome
+      Calculate "+" mv:LAmt
+      SetVariable v:TotalIncome
+      Text "\(mv:LDate)"
+      If "Contains" "\(mv:CurMonth)"
+        GetVariable v:MonthIncome
+        Calculate "+" mv:LAmt
+        SetVariable v:MonthIncome
+      End If
+    End If
+    GetVariable v:Typ
+    If "Equals" "EXPENSE"
+      GetVariable v:TotalExpense
+      Calculate "+" mv:LAmt
+      SetVariable v:TotalExpense
+      Text "\(mv:LDate)"
+      If "Contains" "\(mv:CurMonth)"
+        GetVariable v:MonthExpense
+        Calculate "+" mv:LAmt
+        SetVariable v:MonthExpense
+      End If
+    End If
+    GetVariable v:Typ
+    If "Equals" "SAVING"
+      GetVariable v:TotalSaving
+      Calculate "+" mv:LAmt
+      SetVariable v:TotalSaving
+      Text "\(mv:LDate)"
+      If "Contains" "\(mv:CurMonth)"
+        GetVariable v:MonthSaving
+        Calculate "+" mv:LAmt
+        SetVariable v:MonthSaving
+      End If
+    End If
+  End Repeat
+  GetVariable v:TotalIncome
+  Calculate "-" v:TotalExpense -> mv:PreSav
+  GetVariable mv:PreSav
+  Calculate "-" v:TotalSaving -> mv:Cash
+  GetVariable v:MonthIncome
+  Calculate "-" v:MonthExpense -> mv:MNet
+  ShowResult "=== DASHBOARD ===\n\nCash Balance: \(mv:Cash)\nTotal Savings: \(v:TotalSaving)\nNet Worth: \(mv:PreSav)\n\n--- This Month ---\nIncome: \(v:MonthIncome)\nExpenses: \(v:MonthExpense)\nSaved: \(v:MonthSaving)\nNet: \(mv:MNet)"
+
+Case "Savings Goals"
+  GetFile service="iCloud Drive" showdocumentpicker=false filepath="Shortcuts/finance_log.txt" errorifnotfound=false
+  SplitText separator="New Lines"
+  SetVariable v:SLines
+  Number 0
+  SetVariable v:SaveTotal
+  Text ""
+  SetVariable v:GoalList
+  GetVariable v:SLines
+  RepeatWithEach
+    SplitText separator="Custom" custom="|"
+    SetVariable v:SP
+    GetItemfromList get="First Item"
+    SetVariable v:STyp
+    GetVariable v:STyp
+    If "Equals" "SAVING"
+      GetVariable v:SP
+      GetItemfromList get="Item at Index" index=2 -> mv:SAmt2
+      GetVariable v:SP
+      GetItemfromList get="Item at Index" index=3 -> mv:GName
+      GetVariable v:SaveTotal
+      Calculate "+" mv:SAmt2
+      SetVariable v:SaveTotal
+      Text "\(v:GoalList)\(mv:GName): +\(mv:SAmt2)\n"
+      SetVariable v:GoalList
+    End If
+  End Repeat
+  ShowResult "=== SAVINGS ===\n\nTotal Saved: \(v:SaveTotal)\n\n--- Deposits ---\n\(v:GoalList)"
+
+End Menu

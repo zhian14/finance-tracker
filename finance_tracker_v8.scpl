@@ -1,0 +1,901 @@
+// ================================================
+// Finance Tracker v8.1
+// Polished UI + Help instructions
+// ================================================
+
+ChooseFromMenu prompt="💰 Finance Tracker" items=["💸 Add Expense", "💵 Add Income", "🏦 Add to Savings", "📉 Add Debt", "💳 Pay Debt", "📊 Dashboard", "📅 Weekly Summary", "🎯 Savings Goals", "📋 Debt Overview", "⚙️ More Options", "❓ Help"]
+
+// ==========================================
+// ADD EXPENSE (with budget check)
+// ==========================================
+Case "💸 Add Expense"
+  AskForInput question="💸 How much did you spend?" inputType="Number" -> mv:Amt
+  List items=["🍔 Food", "🚗 Transport", "💡 Bills", "🎭 Entertainment", "🛍 Shopping", "🏥 Health", "📦 Other"]
+  ChooseFromList prompt="📂 Category?" -> mv:CatDisplay
+  // Strip emoji prefix for storage
+  GetVariable mv:CatDisplay
+  SplitText separator="Custom" custom=" "
+  GetItemfromList get="Last Item" -> mv:Cat
+  AskForInput question="📝 Note (optional)" inputType="Text" defaultAnswer="-" -> mv:Note
+  Date -> mv:Now
+  FormatDate dateFormat="Custom" formatString="yyyy-MM-dd HH:mm" -> mv:Dt
+  Text "EXPENSE|\(mv:Amt)|\(mv:Cat)|\(mv:Note)|\(mv:Dt)"
+  AppendToFile service="iCloud Drive" filePath="Shortcuts/finance_log.txt" makeNewLine=true
+  // --- Budget check ---
+  GetVariable mv:Now
+  FormatDate dateFormat="Custom" formatString="yyyy-MM" -> mv:CurMonth
+  GetFile service="iCloud Drive" showDocumentPicker=false filePath="Shortcuts/finance_budgets.txt" errorIfNotFound=false -> mv:BFile
+  Count count="Characters" -> mv:BLen
+  GetVariable mv:BLen
+  If "Is Greater Than" 0
+    Number 0
+    SetVariable v:BudgetLimit
+    Text "no"
+    SetVariable v:HasBudget
+    GetVariable mv:BFile
+    SplitText separator="New Lines"
+    SetVariable v:BLines
+    GetVariable v:BLines
+    RepeatWithEach
+      SplitText separator="Custom" custom="|"
+      SetVariable v:BP
+      GetItemfromList get="First Item" -> mv:BCat
+      GetVariable mv:BCat
+      If "Equals" "\(mv:Cat)"
+        GetVariable v:BP
+        GetItemfromList get="Item at Index" index=2 -> mv:BLim
+        GetVariable mv:BLim
+        SetVariable v:BudgetLimit
+        Text "yes"
+        SetVariable v:HasBudget
+      End If
+    End Repeat
+    GetVariable v:HasBudget
+    If "Equals" "yes"
+      Number 0
+      SetVariable v:CatSpent
+      GetFile service="iCloud Drive" showDocumentPicker=false filePath="Shortcuts/finance_log.txt" errorIfNotFound=false
+      SplitText separator="New Lines"
+      SetVariable v:ELines
+      GetVariable v:ELines
+      RepeatWithEach
+        SplitText separator="Custom" custom="|"
+        SetVariable v:EP
+        GetItemfromList get="First Item" -> mv:ET
+        GetVariable mv:ET
+        If "Equals" "EXPENSE"
+          GetVariable v:EP
+          GetItemfromList get="Item at Index" index=3 -> mv:EC
+          GetVariable mv:EC
+          If "Equals" "\(mv:Cat)"
+            GetVariable v:EP
+            GetItemfromList get="Item at Index" index=5 -> mv:ED
+            Text "\(mv:ED)"
+            If "Contains" "\(mv:CurMonth)"
+              GetVariable v:EP
+              GetItemfromList get="Item at Index" index=2 -> mv:EA
+              GetVariable v:CatSpent
+              Calculate "+" mv:EA
+              SetVariable v:CatSpent
+            End If
+          End If
+        End If
+      End Repeat
+      GetVariable v:CatSpent
+      Calculate "-" v:BudgetLimit -> mv:BDiff
+      GetVariable mv:BDiff
+      If "Is Greater Than" 0
+        ShowAlert title="🚨 Over Budget!" message="━━━━━━━━━━━━━━━━━━\n\(mv:CatDisplay): \(mv:Amt) logged\n━━━━━━━━━━━━━━━━━━\n\n📊 Spent: \(v:CatSpent) / \(v:BudgetLimit)\n🔴 Over by: \(mv:BDiff)"
+      Otherwise
+        GetVariable v:BudgetLimit
+        Calculate "-" v:CatSpent -> mv:Remain
+        ShowAlert title="✅ Expense Logged" message="━━━━━━━━━━━━━━━━━━\n\(mv:CatDisplay): \(mv:Amt)\n━━━━━━━━━━━━━━━━━━\n\n📊 Budget: \(v:CatSpent) / \(v:BudgetLimit)\n🟢 Remaining: \(mv:Remain)"
+      End If
+    Otherwise
+      ShowAlert title="✅ Expense Logged" message="\(mv:CatDisplay): \(mv:Amt)"
+    End If
+  Otherwise
+    ShowAlert title="✅ Expense Logged" message="\(mv:CatDisplay): \(mv:Amt)"
+  End If
+
+// ==========================================
+// ADD INCOME
+// ==========================================
+Case "💵 Add Income"
+  AskForInput question="💵 Income amount?" inputType="Number" -> mv:IncAmt
+  AskForInput question="🏢 Source?" inputType="Text" -> mv:Src
+  AskForInput question="📝 Note (optional)" inputType="Text" defaultAnswer="-" -> mv:IncNote
+  Date -> mv:IncNow
+  FormatDate dateFormat="Custom" formatString="yyyy-MM-dd HH:mm" -> mv:IncDt
+  Text "INCOME|\(mv:IncAmt)|\(mv:Src)|\(mv:IncNote)|\(mv:IncDt)"
+  AppendToFile service="iCloud Drive" filePath="Shortcuts/finance_log.txt" makeNewLine=true
+  ShowAlert title="✅ Income Logged" message="💵 \(mv:Src): \(mv:IncAmt)"
+
+// ==========================================
+// ADD TO SAVINGS
+// ==========================================
+Case "🏦 Add to Savings"
+  AskForInput question="🏦 How much to save?" inputType="Number" -> mv:SavAmt
+  AskForInput question="🎯 Goal name?" inputType="Text" -> mv:Goal
+  Date -> mv:SavNow
+  FormatDate dateFormat="Custom" formatString="yyyy-MM-dd HH:mm" -> mv:SavDt
+  Text "SAVING|\(mv:SavAmt)|\(mv:Goal)|-|\(mv:SavDt)"
+  AppendToFile service="iCloud Drive" filePath="Shortcuts/finance_log.txt" makeNewLine=true
+  ShowAlert title="✅ Savings Logged" message="🎯 \(mv:Goal): \(mv:SavAmt)"
+
+// ==========================================
+// ADD DEBT
+// ==========================================
+Case "📉 Add Debt"
+  AskForInput question="👤 Who do you owe?" inputType="Text" -> mv:Creditor
+  AskForInput question="📉 How much?" inputType="Number" -> mv:DebtAmt
+  AskForInput question="📝 Note (optional)" inputType="Text" defaultAnswer="-" -> mv:DebtNote
+  Date -> mv:DebtNow
+  FormatDate dateFormat="Custom" formatString="yyyy-MM-dd HH:mm" -> mv:DebtDt
+  Text "DEBT|\(mv:DebtAmt)|\(mv:Creditor)|\(mv:DebtNote)|\(mv:DebtDt)"
+  AppendToFile service="iCloud Drive" filePath="Shortcuts/finance_log.txt" makeNewLine=true
+  ShowAlert title="✅ Debt Logged" message="📉 \(mv:Creditor): \(mv:DebtAmt)"
+
+// ==========================================
+// PAY DEBT
+// ==========================================
+Case "💳 Pay Debt"
+  AskForInput question="👤 Paying who?" inputType="Text" -> mv:PayCred
+  AskForInput question="💳 Payment amount?" inputType="Number" -> mv:PayAmt
+  AskForInput question="📝 Note (optional)" inputType="Text" defaultAnswer="-" -> mv:PayNote
+  Date -> mv:PayNow
+  FormatDate dateFormat="Custom" formatString="yyyy-MM-dd HH:mm" -> mv:PayDt
+  Text "DEBTPAY|\(mv:PayAmt)|\(mv:PayCred)|\(mv:PayNote)|\(mv:PayDt)"
+  AppendToFile service="iCloud Drive" filePath="Shortcuts/finance_log.txt" makeNewLine=true
+  ShowAlert title="✅ Payment Logged" message="💳 \(mv:PayCred): \(mv:PayAmt)"
+
+// ==========================================
+// DASHBOARD (enhanced)
+// ==========================================
+Case "📊 Dashboard"
+  GetFile service="iCloud Drive" showDocumentPicker=false filePath="Shortcuts/finance_log.txt" errorIfNotFound=false
+  SplitText separator="New Lines"
+  SetVariable v:AllLines
+  Number 0
+  SetVariable v:TotalIncome
+  Number 0
+  SetVariable v:TotalExpense
+  Number 0
+  SetVariable v:TotalSaving
+  Number 0
+  SetVariable v:TotalDebt
+  Number 0
+  SetVariable v:TotalDebtPay
+  Number 0
+  SetVariable v:MonthIncome
+  Number 0
+  SetVariable v:MonthExpense
+  Number 0
+  SetVariable v:MonthSaving
+  Number 0
+  SetVariable v:CFood
+  Number 0
+  SetVariable v:CTrans
+  Number 0
+  SetVariable v:CBills
+  Number 0
+  SetVariable v:CEnt
+  Number 0
+  SetVariable v:CShop
+  Number 0
+  SetVariable v:CHealth
+  Number 0
+  SetVariable v:COther
+  Number 0
+  SetVariable v:TxCount
+  Date -> mv:DashNow
+  FormatDate dateFormat="Custom" formatString="yyyy-MM" -> mv:CurMonth
+  FormatDate dateFormat="Custom" formatString="MMMM yyyy" -> mv:MonthLabel
+  GetVariable v:AllLines
+  RepeatWithEach
+    SplitText separator="Custom" custom="|"
+    SetVariable v:P
+    GetItemfromList get="First Item"
+    SetVariable v:Typ
+    GetVariable v:P
+    GetItemfromList get="Item at Index" index=2 -> mv:LAmt
+    GetVariable v:P
+    GetItemfromList get="Item at Index" index=5 -> mv:LDate
+    GetVariable v:TxCount
+    Calculate "+" 1
+    SetVariable v:TxCount
+    GetVariable v:Typ
+    If "Equals" "INCOME"
+      GetVariable v:TotalIncome
+      Calculate "+" mv:LAmt
+      SetVariable v:TotalIncome
+      Text "\(mv:LDate)"
+      If "Contains" "\(mv:CurMonth)"
+        GetVariable v:MonthIncome
+        Calculate "+" mv:LAmt
+        SetVariable v:MonthIncome
+      End If
+    End If
+    GetVariable v:Typ
+    If "Equals" "EXPENSE"
+      GetVariable v:TotalExpense
+      Calculate "+" mv:LAmt
+      SetVariable v:TotalExpense
+      Text "\(mv:LDate)"
+      If "Contains" "\(mv:CurMonth)"
+        GetVariable v:MonthExpense
+        Calculate "+" mv:LAmt
+        SetVariable v:MonthExpense
+        GetVariable v:P
+        GetItemfromList get="Item at Index" index=3 -> mv:LCat
+        GetVariable mv:LCat
+        If "Equals" "Food"
+          GetVariable v:CFood
+          Calculate "+" mv:LAmt
+          SetVariable v:CFood
+        End If
+        GetVariable mv:LCat
+        If "Equals" "Transport"
+          GetVariable v:CTrans
+          Calculate "+" mv:LAmt
+          SetVariable v:CTrans
+        End If
+        GetVariable mv:LCat
+        If "Equals" "Bills"
+          GetVariable v:CBills
+          Calculate "+" mv:LAmt
+          SetVariable v:CBills
+        End If
+        GetVariable mv:LCat
+        If "Equals" "Entertainment"
+          GetVariable v:CEnt
+          Calculate "+" mv:LAmt
+          SetVariable v:CEnt
+        End If
+        GetVariable mv:LCat
+        If "Equals" "Shopping"
+          GetVariable v:CShop
+          Calculate "+" mv:LAmt
+          SetVariable v:CShop
+        End If
+        GetVariable mv:LCat
+        If "Equals" "Health"
+          GetVariable v:CHealth
+          Calculate "+" mv:LAmt
+          SetVariable v:CHealth
+        End If
+        GetVariable mv:LCat
+        If "Equals" "Other"
+          GetVariable v:COther
+          Calculate "+" mv:LAmt
+          SetVariable v:COther
+        End If
+      End If
+    End If
+    GetVariable v:Typ
+    If "Equals" "SAVING"
+      GetVariable v:TotalSaving
+      Calculate "+" mv:LAmt
+      SetVariable v:TotalSaving
+      Text "\(mv:LDate)"
+      If "Contains" "\(mv:CurMonth)"
+        GetVariable v:MonthSaving
+        Calculate "+" mv:LAmt
+        SetVariable v:MonthSaving
+      End If
+    End If
+    GetVariable v:Typ
+    If "Equals" "DEBT"
+      GetVariable v:TotalDebt
+      Calculate "+" mv:LAmt
+      SetVariable v:TotalDebt
+    End If
+    GetVariable v:Typ
+    If "Equals" "DEBTPAY"
+      GetVariable v:TotalDebtPay
+      Calculate "+" mv:LAmt
+      SetVariable v:TotalDebtPay
+    End If
+  End Repeat
+  GetVariable v:TotalIncome
+  Calculate "-" v:TotalExpense -> mv:PreSav
+  GetVariable mv:PreSav
+  Calculate "-" v:TotalSaving -> mv:Cash
+  GetVariable v:MonthIncome
+  Calculate "-" v:MonthExpense -> mv:MNet
+  GetVariable v:TotalDebt
+  Calculate "-" v:TotalDebtPay -> mv:DebtBal
+  // --- Category breakdown ---
+  Text ""
+  SetVariable v:CatReport
+  GetVariable v:CFood
+  If "Is Greater Than" 0
+    Text "\(v:CatReport)  🍔 Food: \(v:CFood)\n"
+    SetVariable v:CatReport
+  End If
+  GetVariable v:CTrans
+  If "Is Greater Than" 0
+    Text "\(v:CatReport)  🚗 Transport: \(v:CTrans)\n"
+    SetVariable v:CatReport
+  End If
+  GetVariable v:CBills
+  If "Is Greater Than" 0
+    Text "\(v:CatReport)  💡 Bills: \(v:CBills)\n"
+    SetVariable v:CatReport
+  End If
+  GetVariable v:CEnt
+  If "Is Greater Than" 0
+    Text "\(v:CatReport)  🎭 Entertainment: \(v:CEnt)\n"
+    SetVariable v:CatReport
+  End If
+  GetVariable v:CShop
+  If "Is Greater Than" 0
+    Text "\(v:CatReport)  🛍 Shopping: \(v:CShop)\n"
+    SetVariable v:CatReport
+  End If
+  GetVariable v:CHealth
+  If "Is Greater Than" 0
+    Text "\(v:CatReport)  🏥 Health: \(v:CHealth)\n"
+    SetVariable v:CatReport
+  End If
+  GetVariable v:COther
+  If "Is Greater Than" 0
+    Text "\(v:CatReport)  📦 Other: \(v:COther)\n"
+    SetVariable v:CatReport
+  End If
+  // --- Budget status ---
+  Text ""
+  SetVariable v:BudgetReport
+  GetFile service="iCloud Drive" showDocumentPicker=false filePath="Shortcuts/finance_budgets.txt" errorIfNotFound=false -> mv:DBFile
+  Count count="Characters" -> mv:DBLen
+  GetVariable mv:DBLen
+  If "Is Greater Than" 0
+    GetVariable mv:DBFile
+    SplitText separator="New Lines"
+    SetVariable v:DBLines
+    GetVariable v:DBLines
+    RepeatWithEach
+      SplitText separator="Custom" custom="|"
+      SetVariable v:DBP
+      GetItemfromList get="First Item" -> mv:DBCat
+      GetVariable v:DBP
+      GetItemfromList get="Item at Index" index=2 -> mv:DBLim
+      Number 0
+      SetVariable v:DBSpent
+      GetVariable mv:DBCat
+      If "Equals" "Food"
+        GetVariable v:CFood
+        SetVariable v:DBSpent
+      End If
+      GetVariable mv:DBCat
+      If "Equals" "Transport"
+        GetVariable v:CTrans
+        SetVariable v:DBSpent
+      End If
+      GetVariable mv:DBCat
+      If "Equals" "Bills"
+        GetVariable v:CBills
+        SetVariable v:DBSpent
+      End If
+      GetVariable mv:DBCat
+      If "Equals" "Entertainment"
+        GetVariable v:CEnt
+        SetVariable v:DBSpent
+      End If
+      GetVariable mv:DBCat
+      If "Equals" "Shopping"
+        GetVariable v:CShop
+        SetVariable v:DBSpent
+      End If
+      GetVariable mv:DBCat
+      If "Equals" "Health"
+        GetVariable v:CHealth
+        SetVariable v:DBSpent
+      End If
+      GetVariable mv:DBCat
+      If "Equals" "Other"
+        GetVariable v:COther
+        SetVariable v:DBSpent
+      End If
+      GetVariable v:DBSpent
+      Calculate "-" mv:DBLim -> mv:DBDiff
+      GetVariable mv:DBDiff
+      If "Is Greater Than" 0
+        Text "\(v:BudgetReport)  🔴 \(mv:DBCat): \(v:DBSpent)/\(mv:DBLim) OVER!\n"
+        SetVariable v:BudgetReport
+      Otherwise
+        GetVariable mv:DBLim
+        Calculate "-" v:DBSpent -> mv:DBRem
+        Text "\(v:BudgetReport)  🟢 \(mv:DBCat): \(v:DBSpent)/\(mv:DBLim) (\(mv:DBRem) left)\n"
+        SetVariable v:BudgetReport
+      End If
+    End Repeat
+  Otherwise
+    Text "  💤 No budgets set yet\n  Use More Options > Set Budget\n"
+    SetVariable v:BudgetReport
+  End If
+  ShowResult "━━━━━━━━━━━━━━━━━━━━\n  📊  D A S H B O A R D\n━━━━━━━━━━━━━━━━━━━━\n📋 \(v:TxCount) entries total\n\n💰 OVERALL\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n  💵 Cash: \(mv:Cash)\n  🏦 Savings: \(v:TotalSaving)\n  📉 Debt: \(mv:DebtBal)\n  📈 Net Worth: \(mv:PreSav)\n\n📅 THIS MONTH (\(mv:MonthLabel))\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n  ⬆️ Income: \(v:MonthIncome)\n  ⬇️ Expenses: \(v:MonthExpense)\n  🏦 Saved: \(v:MonthSaving)\n  📊 Net: \(mv:MNet)\n\n🏷 SPENDING BY CATEGORY\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n\(v:CatReport)\n📏 BUDGET STATUS\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n\(v:BudgetReport)"
+
+// ==========================================
+// WEEKLY SUMMARY
+// ==========================================
+Case "📅 Weekly Summary"
+  Date -> mv:WkNow
+  FormatDate dateFormat="Custom" formatString="yyyy-MM-dd" -> mv:Day0
+  GetVariable mv:WkNow
+  AdjustDate [Subtract, 1, Days]
+  FormatDate dateFormat="Custom" formatString="yyyy-MM-dd" -> mv:Day1
+  GetVariable mv:WkNow
+  AdjustDate [Subtract, 2, Days]
+  FormatDate dateFormat="Custom" formatString="yyyy-MM-dd" -> mv:Day2
+  GetVariable mv:WkNow
+  AdjustDate [Subtract, 3, Days]
+  FormatDate dateFormat="Custom" formatString="yyyy-MM-dd" -> mv:Day3
+  GetVariable mv:WkNow
+  AdjustDate [Subtract, 4, Days]
+  FormatDate dateFormat="Custom" formatString="yyyy-MM-dd" -> mv:Day4
+  GetVariable mv:WkNow
+  AdjustDate [Subtract, 5, Days]
+  FormatDate dateFormat="Custom" formatString="yyyy-MM-dd" -> mv:Day5
+  GetVariable mv:WkNow
+  AdjustDate [Subtract, 6, Days]
+  FormatDate dateFormat="Custom" formatString="yyyy-MM-dd" -> mv:Day6
+  Text "\(mv:Day0)|\(mv:Day1)|\(mv:Day2)|\(mv:Day3)|\(mv:Day4)|\(mv:Day5)|\(mv:Day6)" -> mv:WeekDates
+  Number 0
+  SetVariable v:WFood
+  Number 0
+  SetVariable v:WTrans
+  Number 0
+  SetVariable v:WBills
+  Number 0
+  SetVariable v:WEnt
+  Number 0
+  SetVariable v:WShop
+  Number 0
+  SetVariable v:WHealth
+  Number 0
+  SetVariable v:WOther
+  Number 0
+  SetVariable v:WTotal
+  Number 0
+  SetVariable v:WCount
+  GetFile service="iCloud Drive" showDocumentPicker=false filePath="Shortcuts/finance_log.txt" errorIfNotFound=false
+  SplitText separator="New Lines"
+  SetVariable v:WLines
+  GetVariable v:WLines
+  RepeatWithEach
+    SplitText separator="Custom" custom="|"
+    SetVariable v:WP
+    GetItemfromList get="First Item" -> mv:WTyp
+    GetVariable mv:WTyp
+    If "Equals" "EXPENSE"
+      GetVariable v:WP
+      GetItemfromList get="Item at Index" index=5 -> mv:WDate
+      Text "\(mv:WDate)"
+      SplitText separator="Custom" custom=" "
+      GetItemfromList get="First Item" -> mv:WDateOnly
+      Text "\(mv:WeekDates)"
+      If "Contains" "\(mv:WDateOnly)"
+        GetVariable v:WP
+        GetItemfromList get="Item at Index" index=2 -> mv:WAmt
+        GetVariable v:WP
+        GetItemfromList get="Item at Index" index=3 -> mv:WCat
+        GetVariable v:WTotal
+        Calculate "+" mv:WAmt
+        SetVariable v:WTotal
+        GetVariable v:WCount
+        Calculate "+" 1
+        SetVariable v:WCount
+        GetVariable mv:WCat
+        If "Equals" "Food"
+          GetVariable v:WFood
+          Calculate "+" mv:WAmt
+          SetVariable v:WFood
+        End If
+        GetVariable mv:WCat
+        If "Equals" "Transport"
+          GetVariable v:WTrans
+          Calculate "+" mv:WAmt
+          SetVariable v:WTrans
+        End If
+        GetVariable mv:WCat
+        If "Equals" "Bills"
+          GetVariable v:WBills
+          Calculate "+" mv:WAmt
+          SetVariable v:WBills
+        End If
+        GetVariable mv:WCat
+        If "Equals" "Entertainment"
+          GetVariable v:WEnt
+          Calculate "+" mv:WAmt
+          SetVariable v:WEnt
+        End If
+        GetVariable mv:WCat
+        If "Equals" "Shopping"
+          GetVariable v:WShop
+          Calculate "+" mv:WAmt
+          SetVariable v:WShop
+        End If
+        GetVariable mv:WCat
+        If "Equals" "Health"
+          GetVariable v:WHealth
+          Calculate "+" mv:WAmt
+          SetVariable v:WHealth
+        End If
+        GetVariable mv:WCat
+        If "Equals" "Other"
+          GetVariable v:WOther
+          Calculate "+" mv:WAmt
+          SetVariable v:WOther
+        End If
+      End If
+    End If
+  End Repeat
+  Text ""
+  SetVariable v:WReport
+  GetVariable v:WFood
+  If "Is Greater Than" 0
+    Text "\(v:WReport)  🍔 Food: \(v:WFood)\n"
+    SetVariable v:WReport
+  End If
+  GetVariable v:WTrans
+  If "Is Greater Than" 0
+    Text "\(v:WReport)  🚗 Transport: \(v:WTrans)\n"
+    SetVariable v:WReport
+  End If
+  GetVariable v:WBills
+  If "Is Greater Than" 0
+    Text "\(v:WReport)  💡 Bills: \(v:WBills)\n"
+    SetVariable v:WReport
+  End If
+  GetVariable v:WEnt
+  If "Is Greater Than" 0
+    Text "\(v:WReport)  🎭 Entertainment: \(v:WEnt)\n"
+    SetVariable v:WReport
+  End If
+  GetVariable v:WShop
+  If "Is Greater Than" 0
+    Text "\(v:WReport)  🛍 Shopping: \(v:WShop)\n"
+    SetVariable v:WReport
+  End If
+  GetVariable v:WHealth
+  If "Is Greater Than" 0
+    Text "\(v:WReport)  🏥 Health: \(v:WHealth)\n"
+    SetVariable v:WReport
+  End If
+  GetVariable v:WOther
+  If "Is Greater Than" 0
+    Text "\(v:WReport)  📦 Other: \(v:WOther)\n"
+    SetVariable v:WReport
+  End If
+  GetVariable v:WCount
+  If "Is Greater Than" 0
+    GetVariable v:WTotal
+    Calculate "÷" 7 -> mv:DailyAvg
+    ShowResult "━━━━━━━━━━━━━━━━━━━━━\n  📅  W E E K L Y\n━━━━━━━━━━━━━━━━━━━━━\n📆 \(mv:Day6) → \(mv:Day0)\n\n💸 Total Spent: \(v:WTotal)\n🧾 Transactions: \(v:WCount)\n📊 Daily Average: \(mv:DailyAvg)\n\n🏷 BY CATEGORY\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n\(v:WReport)"
+  Otherwise
+    ShowResult "━━━━━━━━━━━━━━━━━━━━━\n  📅  W E E K L Y\n━━━━━━━━━━━━━━━━━━━━━\n📆 \(mv:Day6) → \(mv:Day0)\n\n😌 No expenses this week!\nKeep it up! 🎉"
+  End If
+
+// ==========================================
+// SAVINGS GOALS
+// ==========================================
+Case "🎯 Savings Goals"
+  GetFile service="iCloud Drive" showDocumentPicker=false filePath="Shortcuts/finance_log.txt" errorIfNotFound=false
+  SplitText separator="New Lines"
+  SetVariable v:SLines
+  Number 0
+  SetVariable v:SaveTotal
+  Text ""
+  SetVariable v:GoalList
+  GetVariable v:SLines
+  RepeatWithEach
+    SplitText separator="Custom" custom="|"
+    SetVariable v:SP
+    GetItemfromList get="First Item"
+    SetVariable v:STyp
+    GetVariable v:STyp
+    If "Equals" "SAVING"
+      GetVariable v:SP
+      GetItemfromList get="Item at Index" index=2 -> mv:SAmt2
+      GetVariable v:SP
+      GetItemfromList get="Item at Index" index=3 -> mv:GName
+      GetVariable v:SaveTotal
+      Calculate "+" mv:SAmt2
+      SetVariable v:SaveTotal
+      Text "\(v:GoalList)  🎯 \(mv:GName): +\(mv:SAmt2)\n"
+      SetVariable v:GoalList
+    End If
+  End Repeat
+  ShowResult "━━━━━━━━━━━━━━━━━━━━━\n  🎯  S A V I N G S\n━━━━━━━━━━━━━━━━━━━━━\n\n🏦 Total Saved: \(v:SaveTotal)\n\n📋 DEPOSITS\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n\(v:GoalList)"
+
+// ==========================================
+// DEBT OVERVIEW
+// ==========================================
+Case "📋 Debt Overview"
+  GetFile service="iCloud Drive" showDocumentPicker=false filePath="Shortcuts/finance_log.txt" errorIfNotFound=false
+  SplitText separator="New Lines"
+  SetVariable v:DLines
+  Number 0
+  SetVariable v:DTotalOwed
+  Number 0
+  SetVariable v:DTotalPaid
+  Text ""
+  SetVariable v:DebtList
+  Text ""
+  SetVariable v:PayList
+  GetVariable v:DLines
+  RepeatWithEach
+    SplitText separator="Custom" custom="|"
+    SetVariable v:DP
+    GetItemfromList get="First Item" -> mv:DTyp
+    GetVariable mv:DTyp
+    If "Equals" "DEBT"
+      GetVariable v:DP
+      GetItemfromList get="Item at Index" index=2 -> mv:DAmt
+      GetVariable v:DP
+      GetItemfromList get="Item at Index" index=3 -> mv:DCred
+      GetVariable v:DTotalOwed
+      Calculate "+" mv:DAmt
+      SetVariable v:DTotalOwed
+      Text "\(v:DebtList)  📉 \(mv:DCred): \(mv:DAmt)\n"
+      SetVariable v:DebtList
+    End If
+    GetVariable mv:DTyp
+    If "Equals" "DEBTPAY"
+      GetVariable v:DP
+      GetItemfromList get="Item at Index" index=2 -> mv:DPAmt
+      GetVariable v:DP
+      GetItemfromList get="Item at Index" index=3 -> mv:DPCred
+      GetVariable v:DTotalPaid
+      Calculate "+" mv:DPAmt
+      SetVariable v:DTotalPaid
+      Text "\(v:PayList)  💳 \(mv:DPCred): \(mv:DPAmt)\n"
+      SetVariable v:PayList
+    End If
+  End Repeat
+  GetVariable v:DTotalOwed
+  Calculate "-" v:DTotalPaid -> mv:DBalance
+  ShowResult "━━━━━━━━━━━━━━━━━━━━━\n  📋  D E B T S\n━━━━━━━━━━━━━━━━━━━━━\n\n📉 Total Owed: \(v:DTotalOwed)\n💳 Total Paid: \(v:DTotalPaid)\n📊 Remaining: \(mv:DBalance)\n\n🔻 DEBTS\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n\(v:DebtList)\n🔺 PAYMENTS\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n\(v:PayList)"
+
+// ==========================================
+// MORE OPTIONS (sub-menu)
+// ==========================================
+Case "⚙️ More Options"
+  ChooseFromMenu prompt="⚙️ More Options" items=["📏 Set Budget", "🔁 Add Recurring", "▶️ Apply Recurring", "🗑 Delete Entry", "📤 Export CSV", "💾 Backup Data", "📥 Restore Data", "⛔️ Reset All"]
+
+  // --- SET BUDGET ---
+  Case "📏 Set Budget"
+    List items=["🍔 Food", "🚗 Transport", "💡 Bills", "🎭 Entertainment", "🛍 Shopping", "🏥 Health", "📦 Other"]
+    ChooseFromList prompt="📏 Budget for which category?" -> mv:BudCatD
+    GetVariable mv:BudCatD
+    SplitText separator="Custom" custom=" "
+    GetItemfromList get="Last Item" -> mv:BudCat
+    AskForInput question="💰 Monthly limit?" inputType="Number" -> mv:BudAmt
+    GetFile service="iCloud Drive" showDocumentPicker=false filePath="Shortcuts/finance_budgets.txt" errorIfNotFound=false -> mv:OldBud
+    Count count="Characters" -> mv:OldBLen
+    Text ""
+    SetVariable v:NewBud
+    GetVariable mv:OldBLen
+    If "Is Greater Than" 0
+      GetVariable mv:OldBud
+      SplitText separator="New Lines"
+      SetVariable v:OldBLines
+      GetVariable v:OldBLines
+      RepeatWithEach
+        SetVariable v:BudLine
+        GetVariable v:BudLine
+        SplitText separator="Custom" custom="|"
+        GetItemfromList get="First Item" -> mv:OBCat
+        GetVariable mv:OBCat
+        If "Equals" "\(mv:BudCat)"
+          // Replace
+        Otherwise
+          Text "\(v:NewBud)\(v:BudLine)\n"
+          SetVariable v:NewBud
+        End If
+      End Repeat
+    End If
+    Text "\(v:NewBud)\(mv:BudCat)|\(mv:BudAmt)"
+    SaveFile service="iCloud Drive" askWhereToSave=false destinationPath="Shortcuts/finance_budgets.txt" overwriteIfFileExists=true
+    ShowAlert title="✅ Budget Set" message="📏 \(mv:BudCatD): \(mv:BudAmt)/month"
+
+  // --- ADD RECURRING ---
+  Case "🔁 Add Recurring"
+    AskForInput question="💸 Recurring amount?" inputType="Number" -> mv:RecAmt
+    List items=["🍔 Food", "🚗 Transport", "💡 Bills", "🎭 Entertainment", "🛍 Shopping", "🏥 Health", "📦 Other"]
+    ChooseFromList prompt="📂 Category?" -> mv:RecCatD
+    GetVariable mv:RecCatD
+    SplitText separator="Custom" custom=" "
+    GetItemfromList get="Last Item" -> mv:RecCat
+    AskForInput question="📝 Description?" inputType="Text" -> mv:RecNote
+    Text "\(mv:RecAmt)|\(mv:RecCat)|\(mv:RecNote)"
+    AppendToFile service="iCloud Drive" filePath="Shortcuts/finance_recurring.txt" makeNewLine=true
+    ShowAlert title="✅ Recurring Added" message="🔁 \(mv:RecCatD): \(mv:RecAmt)\n📝 \(mv:RecNote)"
+
+  // --- APPLY RECURRING ---
+  Case "▶️ Apply Recurring"
+    GetFile service="iCloud Drive" showDocumentPicker=false filePath="Shortcuts/finance_recurring.txt" errorIfNotFound=false -> mv:RecFile
+    Count count="Characters" -> mv:RecLen
+    GetVariable mv:RecLen
+    If "Is Greater Than" 0
+      Date -> mv:RecNow
+      FormatDate dateFormat="Custom" formatString="yyyy-MM-dd HH:mm" -> mv:RecDt
+      Number 0
+      SetVariable v:RecCount
+      GetVariable mv:RecFile
+      SplitText separator="New Lines"
+      SetVariable v:RecLines
+      GetVariable v:RecLines
+      RepeatWithEach
+        SplitText separator="Custom" custom="|"
+        SetVariable v:RP
+        GetItemfromList get="First Item" -> mv:RAmt
+        GetVariable v:RP
+        GetItemfromList get="Item at Index" index=2 -> mv:RCat
+        GetVariable v:RP
+        GetItemfromList get="Item at Index" index=3 -> mv:RNote
+        Text "EXPENSE|\(mv:RAmt)|\(mv:RCat)|\(mv:RNote)|\(mv:RecDt)"
+        AppendToFile service="iCloud Drive" filePath="Shortcuts/finance_log.txt" makeNewLine=true
+        GetVariable v:RecCount
+        Calculate "+" 1
+        SetVariable v:RecCount
+      End Repeat
+      ShowAlert title="✅ Done" message="▶️ \(v:RecCount) recurring expenses logged!"
+    Otherwise
+      ShowAlert title="📭 No Templates" message="Use 'Add Recurring' first to\ncreate expense templates."
+    End If
+
+  // --- DELETE ENTRY ---
+  Case "🗑 Delete Entry"
+    GetFile service="iCloud Drive" showDocumentPicker=false filePath="Shortcuts/finance_log.txt" errorIfNotFound=false -> mv:DelFile
+    Count count="Characters" -> mv:DelLen
+    GetVariable mv:DelLen
+    If "Is Greater Than" 0
+      GetVariable mv:DelFile
+      SplitText separator="New Lines"
+      SetVariable v:DelLines
+      GetVariable v:DelLines
+      ChooseFromList prompt="🗑 Select entry to delete" -> mv:DelChoice
+      Text ""
+      SetVariable v:NewLog
+      Text "no"
+      SetVariable v:Deleted
+      GetVariable v:DelLines
+      RepeatWithEach
+        SetVariable v:CheckLine
+        GetVariable v:CheckLine
+        If "Equals" "\(mv:DelChoice)"
+          GetVariable v:Deleted
+          If "Equals" "no"
+            Text "yes"
+            SetVariable v:Deleted
+          Otherwise
+            Text "\(v:NewLog)\(v:CheckLine)\n"
+            SetVariable v:NewLog
+          End If
+        Otherwise
+          Text "\(v:NewLog)\(v:CheckLine)\n"
+          SetVariable v:NewLog
+        End If
+      End Repeat
+      GetVariable v:NewLog
+      SaveFile service="iCloud Drive" askWhereToSave=false destinationPath="Shortcuts/finance_log.txt" overwriteIfFileExists=true
+      ShowAlert title="✅ Deleted" message="🗑 Entry removed."
+    Otherwise
+      ShowAlert title="📭 Empty" message="No entries to delete."
+    End If
+
+  // --- EXPORT CSV ---
+  Case "📤 Export CSV"
+    GetFile service="iCloud Drive" showDocumentPicker=false filePath="Shortcuts/finance_log.txt" errorIfNotFound=false -> mv:CsvFile
+    Count count="Characters" -> mv:CsvLen
+    GetVariable mv:CsvLen
+    If "Is Greater Than" 0
+      Text "Type,Amount,Category,Note,Date\n"
+      SetVariable v:CsvOut
+      GetVariable mv:CsvFile
+      SplitText separator="New Lines"
+      SetVariable v:CsvLines
+      GetVariable v:CsvLines
+      RepeatWithEach
+        SplitText separator="Custom" custom="|"
+        SetVariable v:CsvP
+        GetItemfromList get="First Item" -> mv:C1
+        GetVariable v:CsvP
+        GetItemfromList get="Item at Index" index=2 -> mv:C2
+        GetVariable v:CsvP
+        GetItemfromList get="Item at Index" index=3 -> mv:C3
+        GetVariable v:CsvP
+        GetItemfromList get="Item at Index" index=4 -> mv:C4
+        GetVariable v:CsvP
+        GetItemfromList get="Item at Index" index=5 -> mv:C5
+        Text "\(v:CsvOut)\(mv:C1),\(mv:C2),\(mv:C3),\(mv:C4),\(mv:C5)\n"
+        SetVariable v:CsvOut
+      End Repeat
+      Date -> mv:CsvNow
+      FormatDate dateFormat="Custom" formatString="yyyyMMdd" -> mv:CsvDate
+      Text "Shortcuts/finance_export_\(mv:CsvDate).csv" -> mv:CsvPath
+      GetVariable v:CsvOut
+      SaveFile service="iCloud Drive" askWhereToSave=false destinationPath=mv:CsvPath overwriteIfFileExists=true
+      ShowAlert title="✅ Exported" message="📤 Saved to iCloud Drive:\nfinance_export_\(mv:CsvDate).csv"
+    Otherwise
+      ShowAlert title="📭 No Data" message="Nothing to export."
+    End If
+
+  // --- BACKUP DATA ---
+  Case "💾 Backup Data"
+    GetFile service="iCloud Drive" showDocumentPicker=false filePath="Shortcuts/finance_log.txt" errorIfNotFound=false -> mv:BkLog
+    Count count="Characters" -> mv:BkLen
+    GetVariable mv:BkLen
+    If "Is Greater Than" 0
+      GetVariable mv:BkLog
+      SaveFile service="iCloud Drive" askWhereToSave=false destinationPath="Shortcuts/finance_log_backup.txt" overwriteIfFileExists=true
+    End If
+    GetFile service="iCloud Drive" showDocumentPicker=false filePath="Shortcuts/finance_budgets.txt" errorIfNotFound=false -> mv:BkBud
+    Count count="Characters" -> mv:BkBLen
+    GetVariable mv:BkBLen
+    If "Is Greater Than" 0
+      GetVariable mv:BkBud
+      SaveFile service="iCloud Drive" askWhereToSave=false destinationPath="Shortcuts/finance_budgets_backup.txt" overwriteIfFileExists=true
+    End If
+    GetFile service="iCloud Drive" showDocumentPicker=false filePath="Shortcuts/finance_recurring.txt" errorIfNotFound=false -> mv:BkRec
+    Count count="Characters" -> mv:BkRLen
+    GetVariable mv:BkRLen
+    If "Is Greater Than" 0
+      GetVariable mv:BkRec
+      SaveFile service="iCloud Drive" askWhereToSave=false destinationPath="Shortcuts/finance_recurring_backup.txt" overwriteIfFileExists=true
+    End If
+    ShowAlert title="✅ Backup Complete" message="💾 All data backed up to\niCloud Drive."
+
+  // --- RESTORE DATA ---
+  Case "📥 Restore Data"
+    GetFile service="iCloud Drive" showDocumentPicker=false filePath="Shortcuts/finance_log_backup.txt" errorIfNotFound=false -> mv:RsLog
+    Count count="Characters" -> mv:RsLen
+    GetVariable mv:RsLen
+    If "Is Greater Than" 0
+      GetVariable mv:RsLog
+      SaveFile service="iCloud Drive" askWhereToSave=false destinationPath="Shortcuts/finance_log.txt" overwriteIfFileExists=true
+      GetFile service="iCloud Drive" showDocumentPicker=false filePath="Shortcuts/finance_budgets_backup.txt" errorIfNotFound=false -> mv:RsBud
+      Count count="Characters" -> mv:RsBLen
+      GetVariable mv:RsBLen
+      If "Is Greater Than" 0
+        GetVariable mv:RsBud
+        SaveFile service="iCloud Drive" askWhereToSave=false destinationPath="Shortcuts/finance_budgets.txt" overwriteIfFileExists=true
+      End If
+      GetFile service="iCloud Drive" showDocumentPicker=false filePath="Shortcuts/finance_recurring_backup.txt" errorIfNotFound=false -> mv:RsRec
+      Count count="Characters" -> mv:RsRLen
+      GetVariable mv:RsRLen
+      If "Is Greater Than" 0
+        GetVariable mv:RsRec
+        SaveFile service="iCloud Drive" askWhereToSave=false destinationPath="Shortcuts/finance_recurring.txt" overwriteIfFileExists=true
+      End If
+      ShowAlert title="✅ Restored" message="📥 Data restored from backup."
+    Otherwise
+      ShowAlert title="❌ No Backup" message="No backup found.\nRun Backup first."
+    End If
+
+  // --- RESET ALL ---
+  Case "⛔️ Reset All"
+    ChooseFromMenu prompt="⚠️ Delete ALL finance data?" items=["🗑 Yes, Reset Everything", "↩️ Cancel"]
+    Case "🗑 Yes, Reset Everything"
+      Text ""
+      SaveFile service="iCloud Drive" askWhereToSave=false destinationPath="Shortcuts/finance_log.txt" overwriteIfFileExists=true
+      Text ""
+      SaveFile service="iCloud Drive" askWhereToSave=false destinationPath="Shortcuts/finance_budgets.txt" overwriteIfFileExists=true
+      Text ""
+      SaveFile service="iCloud Drive" askWhereToSave=false destinationPath="Shortcuts/finance_recurring.txt" overwriteIfFileExists=true
+      ShowAlert title="🗑 Reset Complete" message="All data cleared."
+    Case "↩️ Cancel"
+      ShowAlert title="✅ Cancelled" message="Your data is safe. 👍"
+    End Menu
+
+  End Menu
+
+// ==========================================
+// HELP
+// ==========================================
+Case "❓ Help"
+  ShowResult "━━━━━━━━━━━━━━━━━━━━━━\n  ❓  H E L P\n━━━━━━━━━━━━━━━━━━━━━━\n\n📱 QUICK START\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈\nTap any option from the main\nmenu to get started. Your data\nis saved to iCloud Drive.\n\n💸 LOGGING\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n• Add Expense — Log spending by\n  category with optional notes\n• Add Income — Track salary,\n  freelance, gifts, etc.\n• Add to Savings — Put money\n  toward your goals\n• Add Debt — Record money owed\n• Pay Debt — Log debt payments\n\n📊 REPORTS\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n• Dashboard — Full overview:\n  balances, monthly spending,\n  category breakdown, budget\n• Weekly Summary — Last 7 days\n  of spending by category\n• Savings Goals — All deposits\n  grouped by goal name\n• Debt Overview — Total owed vs\n  paid per creditor\n\n⚙️ MORE OPTIONS\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n• Set Budget — Monthly spending\n  limit per category. You get\n  warnings when you go over!\n• Add Recurring — Save expense\n  templates (rent, subscriptions)\n• Apply Recurring — Log all\n  templates at once\n• Delete Entry — Remove a\n  transaction from the log\n• Export CSV — Save data as a\n  spreadsheet file\n• Backup/Restore — Save or\n  recover all your data\n• Reset All — Clear everything\n  (with confirmation)\n\n📁 DATA FILES\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈\niCloud Drive > Shortcuts/\n• finance_log.txt\n• finance_budgets.txt\n• finance_recurring.txt\n\n💡 TIPS\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n• Set budgets first so you get\n  warnings when overspending\n• Use recurring for fixed costs\n  like rent and subscriptions\n• Check Dashboard weekly to\n  stay on track\n• Backup before making big\n  changes to your data"
+
+End Menu
